@@ -243,43 +243,47 @@ const SettingsPanel = React.memo(function SettingsPanel({
             </button>
           </div>
 
-          <h4 className="font-bold text-stone-500 flex items-center gap-2 text-sm uppercase tracking-wider pt-4">
-            <span>🎄</span>{" "}
-            {t.dir === "rtl" ? "صفحة عشاء الكريسماس" : "Christmas Dinner Page"}
-          </h4>
-          <button
-            type="button"
-            onClick={() => {
-              const next = !(localSettings.christmasEnabled !== false);
-              const updated = { ...localSettings, christmasEnabled: next };
-              setLocalSettings(updated);
-              onSave(updated);
-            }}
-            className={`w-full p-4 rounded-2xl font-black text-sm transition-all border flex items-center justify-between ${
-              localSettings.christmasEnabled !== false
-                ? "bg-[#5c0f18] border-[#d4a64a] text-[#f7e7a1] hover:bg-[#4a0c12]"
-                : "bg-stone-100 border-stone-300 text-stone-500 hover:bg-stone-200"
-            }`}
-          >
-            <span>
-              {t.dir === "rtl"
-                ? localSettings.christmasEnabled !== false
-                  ? "🎄 ميزة عشاء الكريسماس: مفعّلة (اضغط للإيقاف)"
-                  : "ميزة عشاء الكريسماس: متوقفة (اضغط للتشغيل)"
-                : localSettings.christmasEnabled !== false
-                  ? "🎄 Christmas Dinner: ON (Click to Disable)"
-                  : "Christmas Dinner: OFF (Click to Enable)"}
-            </span>
-            <span
-              className={`px-3 py-1 rounded-full text-[10px] uppercase tracking-widest ${
-                localSettings.christmasEnabled !== false
-                  ? "bg-[#d4a64a] text-[#2b0509]"
-                  : "bg-stone-300 text-stone-600"
-              }`}
-            >
-              {localSettings.christmasEnabled !== false ? "ON" : "OFF"}
-            </span>
-          </button>
+          {isSuperAdmin && (
+            <>
+              <h4 className="font-bold text-stone-500 flex items-center gap-2 text-sm uppercase tracking-wider pt-4">
+                <span>🎄</span>{" "}
+                {t.dir === "rtl" ? "صفحة عشاء الكريسماس" : "Christmas Dinner Page"}
+              </h4>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !(localSettings.christmasEnabled !== false);
+                  const updated = { ...localSettings, christmasEnabled: next };
+                  setLocalSettings(updated);
+                  onSave(updated);
+                }}
+                className={`w-full p-4 rounded-2xl font-black text-sm transition-all border flex items-center justify-between ${
+                  localSettings.christmasEnabled !== false
+                    ? "bg-[#5c0f18] border-[#d4a64a] text-[#f7e7a1] hover:bg-[#4a0c12]"
+                    : "bg-stone-100 border-stone-300 text-stone-500 hover:bg-stone-200"
+                }`}
+              >
+                <span>
+                  {t.dir === "rtl"
+                    ? localSettings.christmasEnabled !== false
+                      ? "🎄 ميزة عشاء الكريسماس: مفعّلة (اضغط للإيقاف)"
+                      : "ميزة عشاء الكريسماس: متوقفة (اضغط للتشغيل)"
+                    : localSettings.christmasEnabled !== false
+                      ? "🎄 Christmas Dinner: ON (Click to Disable)"
+                      : "Christmas Dinner: OFF (Click to Enable)"}
+                </span>
+                <span
+                  className={`px-3 py-1 rounded-full text-[10px] uppercase tracking-widest ${
+                    localSettings.christmasEnabled !== false
+                      ? "bg-[#d4a64a] text-[#2b0509]"
+                      : "bg-stone-300 text-stone-600"
+                  }`}
+                >
+                  {localSettings.christmasEnabled !== false ? "ON" : "OFF"}
+                </span>
+              </button>
+            </>
+          )}
         </div>
       </div>
       <div className="mt-10 flex flex-col md:flex-row justify-between items-center gap-6 pt-8 border-t border-stone-100">

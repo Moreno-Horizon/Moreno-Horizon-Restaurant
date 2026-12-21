@@ -1,7 +1,7 @@
 import { memo, useState, useEffect, useCallback, useMemo } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { translations } from "../translations";
-import { isChristmasBooking } from "../christmas";
+import { CHRISTMAS, isChristmasBooking, getChristmasOccupancy } from "../christmas";
 import { auth } from "../firebase";
 import { signInWithEmailAndPassword, signInAnonymously } from "firebase/auth";
 import {
@@ -180,8 +180,9 @@ function AdminView({
   const [adminSearch, setAdminSearch] = useState("");
   const [debouncedAdminSearch, setDebouncedAdminSearch] = useState("");
   const [adminStartDate, setAdminStartDate] = useState(todayStr);
-  const [christmasOnly, setChristmasOnly] = useState(false);
   const [adminEndDate, setAdminEndDate] = useState(todayStr);
+  const [dashboardSection, setDashboardSection] = useState("bookings"); // 'bookings' | 'christmas'
+  const [christmasSearch, setChristmasSearch] = useState("");
   const [visibleBookingsCount, setVisibleBookingsCount] = useState(10);
 
   useEffect(() => {
@@ -270,14 +271,14 @@ function AdminView({
 
   const filteredBookings = useMemo(() => {
     return bookings.filter((b) => {
+      if (isChristmasBooking(b)) return false;
+
       const matchesSearch =
         b.name?.toLowerCase().includes(debouncedAdminSearch.toLowerCase()) ||
         b.phone?.includes(debouncedAdminSearch) ||
         (b.room && b.room.includes(debouncedAdminSearch));
 
       if (debouncedAdminSearch) return matchesSearch;
-
-      if (christmasOnly) return isChristmasBooking(b);
 
       let matchesDate = true;
       let start = adminStartDate;
@@ -302,7 +303,33 @@ function AdminView({
 
       return matchesDate;
     });
-  }, [bookings, debouncedAdminSearch, adminStartDate, adminEndDate, christmasOnly]);
+  }, [bookings, debouncedAdminSearch, adminStartDate, adminEndDate]);
+
+  const christmasBookings = useMemo(
+    () => bookings.filter(isChristmasBooking),
+    [bookings],
+  );
+
+  const christmasBookedGuests = useMemo(
+    () => getChristmasOccupancy(bookings),
+    [bookings],
+  );
+
+  const christmasWaitlistCount = useMemo(
+    () => christmasBookings.filter((b) => b.status === "waitlist").length,
+    [christmasBookings],
+  );
+
+  const filteredChristmasBookings = useMemo(() => {
+    const q = christmasSearch.trim().toLowerCase();
+    if (!q) return christmasBookings;
+    return christmasBookings.filter(
+      (b) =>
+        b.name?.toLowerCase().includes(q) ||
+        b.phone?.includes(q) ||
+        (b.room && b.room.includes(q)),
+    );
+  }, [christmasBookings, christmasSearch]);
 
   const getOccupancy = useCallback(
     (date, restaurantId, time = null) => {
@@ -1486,6 +1513,319 @@ function AdminView({
           </div>
         </div>
 
+        {/* Dashboard Section Tabs (Regular vs Christmas) */}
+        <div className="flex flex-wrap items-center gap-3 mb-8">
+          <button
+            type="button"
+            onClick={() => setDashboardSection("bookings")}
+            className={`px-6 py-3.5 rounded-2xl font-black text-sm transition-all flex items-center gap-2.5 border shadow-sm cursor-pointer ${
+              dashboardSection === "bookings"
+                ? "bg-brand-blue text-white border-brand-blue shadow-lg"
+                : "bg-white text-stone-600 border-stone-200 hover:bg-stone-50"
+            }`}
+          >
+            <Users size={18} />
+            <span>{lang === "ar" ? "الحجوزات العادية" : "Regular Bookings"}</span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                dashboardSection === "bookings"
+                  ? "bg-white/20 text-white"
+                  : "bg-stone-100 text-stone-500"
+              }`}
+            >
+              {bookings.filter((b) => !isChristmasBooking(b)).length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setDashboardSection("christmas")}
+            className={`px-6 py-3.5 rounded-2xl font-black text-sm transition-all flex items-center gap-2.5 border shadow-sm cursor-pointer ${
+              dashboardSection === "christmas"
+                ? "bg-[#5c0f18] text-[#f7e7a1] border-[#d4a64a] shadow-lg shadow-[#5c0f18]/30"
+                : "bg-red-50 text-red-900 border-red-200 hover:bg-red-100"
+            }`}
+          >
+            <span>🎄</span>
+            <span>{lang === "ar" ? "عشاء الكريسماس" : "Christmas Dinner"}</span>
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-[10px] font-black ${
+                dashboardSection === "christmas"
+                  ? "bg-[#d4a64a] text-[#2b0509]"
+                  : "bg-[#5c0f18] text-[#f7e7a1]"
+              }`}
+            >
+              {christmasBookedGuests} / {CHRISTMAS.capacity}
+            </span>
+          </button>
+        </div>
+
+        {dashboardSection === "christmas" && (
+          <div className="space-y-8 animate-fade-in mb-12">
+            {/* Festive Christmas Summary Header */}
+            <div
+              className="rounded-[2.5rem] p-8 md:p-10 border border-[#d4a64a]/40 shadow-2xl text-[#fff7e6] relative overflow-hidden"
+              style={{
+                background:
+                  "radial-gradient(ellipse at top, #5c0f18 0%, #3b0a0f 55%, #1c0407 100%)",
+              }}
+            >
+              <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 mb-8">
+                <div>
+                  <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#d4a64a]/15 border border-[#d4a64a]/40 text-[#f7e7a1] text-[10px] font-black uppercase tracking-widest mb-3">
+                    <Sparkles size={12} />
+                    {lang === "ar" ? "فعالية خاصة" : "Special Event"}
+                  </span>
+                  <h3 className="text-3xl md:text-4xl font-serif font-bold text-[#f7e7a1]">
+                    🎄 {lang === "ar" ? "حجوزات عشاء الكريسماس" : "Christmas Dinner Bookings"}
+                  </h3>
+                  <p className="text-[#fff7e6]/75 font-bold text-sm mt-2">
+                    {CHRISTMAS.date} • {CHRISTMAS.time} •{" "}
+                    {lang === "ar" ? "المطعم الإيطالي" : "Italian Restaurant"}
+                  </p>
+                </div>
+
+                {/* Super Admin ONLY Toggle Button */}
+                {isSuperAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !(settings?.christmasEnabled !== false);
+                      updateSettingsInDB({ ...settings, christmasEnabled: next });
+                    }}
+                    className={`px-6 py-3.5 rounded-2xl font-black text-xs transition-all border flex items-center gap-3 cursor-pointer shrink-0 ${
+                      settings?.christmasEnabled !== false
+                        ? "bg-[#d4a64a] text-[#2b0509] border-[#f7e7a1] hover:bg-[#f7e7a1]"
+                        : "bg-white/10 text-[#fff7e6] border-white/30 hover:bg-white/20"
+                    }`}
+                  >
+                    <span>
+                      {lang === "ar"
+                        ? settings?.christmasEnabled !== false
+                          ? "إيقاف صفحة الكريسماس"
+                          : "تشغيل صفحة الكريسماس"
+                        : settings?.christmasEnabled !== false
+                          ? "Disable Christmas Page"
+                          : "Enable Christmas Page"}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                        settings?.christmasEnabled !== false
+                          ? "bg-[#2b0509] text-[#f7e7a1]"
+                          : "bg-red-500 text-white"
+                      }`}
+                    >
+                      {settings?.christmasEnabled !== false ? "ON" : "OFF"}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {/* KPI Cards */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                <div className="rounded-2xl bg-black/30 border border-[#d4a64a]/25 p-5 text-center">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-[#f7e7a1]/70 mb-1">
+                    {lang === "ar" ? "الأفراد المحجوزون" : "Booked Guests"}
+                  </p>
+                  <p className="text-4xl font-black text-[#f7e7a1]">
+                    {christmasBookedGuests}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-black/30 border border-[#d4a64a]/25 p-5 text-center">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-[#f7e7a1]/70 mb-1">
+                    {lang === "ar" ? "المقاعد المتبقية" : "Seats Left"}
+                  </p>
+                  <p className="text-4xl font-black text-green-300">
+                    {Math.max(0, CHRISTMAS.capacity - christmasBookedGuests)}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-black/30 border border-[#d4a64a]/25 p-5 text-center">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-[#f7e7a1]/70 mb-1">
+                    {lang === "ar" ? "قائمة الانتظار" : "Waitlist"}
+                  </p>
+                  <p className="text-4xl font-black text-amber-300">
+                    {christmasWaitlistCount}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-black/30 border border-[#d4a64a]/25 p-5 text-center">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-[#f7e7a1]/70 mb-1">
+                    {lang === "ar" ? "إجمالي الحجوزات" : "Total Bookings"}
+                  </p>
+                  <p className="text-4xl font-black text-white">
+                    {christmasBookings.length}
+                  </p>
+                </div>
+              </div>
+
+              {/* Capacity Progress Bar */}
+              <div className="w-full h-3 rounded-full bg-white/10 overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-700"
+                  style={{
+                    width: `${Math.min(100, Math.round((christmasBookedGuests / CHRISTMAS.capacity) * 100))}%`,
+                    background:
+                      "linear-gradient(90deg, #b8862b, #f7e7a1, #d4a64a)",
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Dedicated Christmas Bookings Table */}
+            <div className="bg-white rounded-[2rem] shadow-xl overflow-hidden border border-[#d4a64a]/30">
+              <div className="p-6 border-b border-stone-100 bg-red-50/40 flex flex-col md:flex-row justify-between items-center gap-4">
+                <h3 className="text-xl font-black text-[#5c0f18] flex items-center gap-2">
+                  <span>🎄</span>
+                  <span>
+                    {lang === "ar" ? "سجل حجوزات الكريسماس" : "Christmas Bookings Log"}
+                  </span>
+                </h3>
+                <div className="relative w-full md:w-72">
+                  <input
+                    type="text"
+                    placeholder={t.searchNamePhone}
+                    value={christmasSearch}
+                    onChange={(e) => setChristmasSearch(e.target.value)}
+                    className={`w-full bg-white p-3 rounded-xl outline-none focus:ring-2 focus:ring-[#d4a64a] border border-stone-200 text-sm font-bold ${t.dir === "rtl" ? "pr-10" : "pl-10"}`}
+                  />
+                  <Search
+                    size={18}
+                    className="absolute top-1/2 -translate-y-1/2 text-stone-400"
+                    style={{ [t.dir === "rtl" ? "right" : "left"]: "1rem" }}
+                  />
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-start">
+                  <thead className="bg-stone-50 text-stone-500 border-b border-stone-100">
+                    <tr>
+                      <th className="p-5 font-bold whitespace-nowrap">{t.bookingName}</th>
+                      <th className="p-5 font-bold whitespace-nowrap text-center">{t.roomNumber}</th>
+                      <th className="p-5 font-bold whitespace-nowrap text-center">{t.bookingGuests}</th>
+                      <th className="p-5 font-bold whitespace-nowrap text-center">{t.status}</th>
+                      <th className="p-5 font-bold whitespace-nowrap">{t.actions}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredChristmasBookings.length === 0 ? (
+                      <tr>
+                        <td colSpan="5" className="p-12 text-center text-stone-400 font-bold text-lg">
+                          {lang === "ar" ? "لا توجد حجوزات لعشاء الكريسماس بعد" : "No Christmas Dinner bookings yet"}
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredChristmasBookings.map((b) => (
+                        <tr
+                          key={b.id}
+                          className="border-b border-stone-50 hover:bg-red-50/30 transition-colors"
+                        >
+                          <td className="p-5">
+                            <p className="font-black text-[#5c0f18] text-lg">{b.name}</p>
+                            <p className="text-sm text-stone-500 font-bold" dir="ltr">
+                              {b.phone}
+                            </p>
+                          </td>
+                          <td className="p-5 text-center">
+                            <span className="bg-[#5c0f18]/10 text-[#5c0f18] px-3 py-1 rounded-lg text-sm font-black">
+                              {b.room}
+                            </span>
+                          </td>
+                          <td className="p-5 font-black text-xl text-stone-700 text-center">
+                            {b.guests}
+                          </td>
+                          <td className="p-5 text-center">
+                            <span
+                              className={`px-3.5 py-1.5 rounded-full text-xs font-black inline-block ${
+                                b.status === "pending"
+                                  ? "bg-orange-100 text-orange-600"
+                                  : b.status === "confirmed"
+                                    ? "bg-green-100 text-green-600"
+                                    : b.status === "waitlist"
+                                      ? "bg-yellow-100 text-yellow-700"
+                                      : b.status === "cancelled"
+                                        ? "bg-red-100 text-red-600"
+                                        : "bg-stone-200 text-stone-600"
+                              }`}
+                            >
+                              {b.status === "pending"
+                                ? t.pendingBookings
+                                : b.status === "confirmed"
+                                  ? t.confirmedBookings
+                                  : b.status === "waitlist"
+                                    ? t.statusWaitlist
+                                    : b.status === "cancelled"
+                                      ? t.statusCancelled
+                                      : t.finished}
+                            </span>
+                          </td>
+                          <td className="p-5">
+                            <div className="flex flex-wrap gap-2">
+                              {(b.status === "pending" || b.status === "waitlist") && (
+                                <button
+                                  onClick={async () =>
+                                    await updateDoc(doc(db, "bookings", b.id.toString()), {
+                                      status: "confirmed",
+                                      updatedBy: currentUser?.name || "Admin",
+                                      updatedAt: serverTimestamp(),
+                                    })
+                                  }
+                                  className="bg-green-500 text-white px-3.5 py-2 rounded-xl hover:bg-green-600 font-bold shadow-sm transition-all text-xs flex items-center gap-1"
+                                >
+                                  <CheckCircle size={15} /> {t.confirm}
+                                </button>
+                              )}
+                              {b.status === "pending" && (
+                                <button
+                                  onClick={async () =>
+                                    await updateDoc(doc(db, "bookings", b.id.toString()), {
+                                      status: "cancelled",
+                                      updatedBy: currentUser?.name || "Admin",
+                                      updatedAt: serverTimestamp(),
+                                    })
+                                  }
+                                  className="bg-red-500 text-white px-3.5 py-2 rounded-xl hover:bg-red-600 font-bold shadow-sm transition-all text-xs flex items-center gap-1"
+                                >
+                                  <XCircle size={15} /> {t.cancel}
+                                </button>
+                              )}
+                              <button
+                                onClick={() => printReceipt(b)}
+                                className="bg-brand-blue/10 text-brand-blue px-3 py-2 rounded-xl hover:bg-brand-blue/20 font-bold shadow-sm transition-all text-xs"
+                                title={t.receipt}
+                              >
+                                <Printer size={15} />
+                              </button>
+                              {(isSuperAdmin || adminRole === "main") && (
+                                <button
+                                  onClick={() => setEditingBooking(b)}
+                                  className="bg-brand-orange/10 text-brand-orange px-3 py-2 rounded-xl hover:bg-brand-orange/20 font-bold shadow-sm transition-all text-xs"
+                                >
+                                  <Edit size={15} />
+                                </button>
+                              )}
+                              <button
+                                onClick={async () => {
+                                  if (!window.confirm(lang === "ar" ? "هل أنت متأكد من حذف هذا الحجز؟" : "Delete this booking?")) return;
+                                  await deleteDoc(doc(db, "bookings", b.id.toString()));
+                                }}
+                                className="text-stone-300 hover:text-red-500 p-2 rounded-xl hover:bg-red-50 transition-colors"
+                              >
+                                <Trash2 size={18} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {dashboardSection === "bookings" && (
+        <>
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <div className="bg-white p-6 rounded-[2rem] shadow-lg border border-stone-100 flex flex-col items-center text-center relative overflow-hidden group hover:shadow-xl transition-all">
@@ -1572,31 +1912,16 @@ function AdminView({
               </button>
               <button
                 onClick={() => {
-                  setChristmasOnly(false);
                   setAdminStartDate("");
                   setAdminEndDate("");
                 }}
                 className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all ${
-                  !christmasOnly && !adminStartDate && !adminEndDate
+                  !adminStartDate && !adminEndDate
                     ? "bg-brand-blue text-white shadow-md"
                     : "bg-stone-50 text-stone-500"
                 }`}
               >
                 {t.showAll}
-              </button>
-              <button
-                onClick={() => {
-                  setChristmasOnly((prev) => !prev);
-                  setAdminStartDate("");
-                  setAdminEndDate("");
-                }}
-                className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all ${
-                  christmasOnly
-                    ? "bg-[#5c0f18] text-[#f7e7a1] border-[#d4a64a] shadow-md"
-                    : "bg-red-50 text-red-800 border-red-200"
-                }`}
-              >
-                🎄 Christmas
               </button>
             </div>
             <div className="flex items-center gap-2 w-full lg:w-auto">
@@ -2125,6 +2450,8 @@ function AdminView({
               </>
             )}
           </div>
+        )}
+        </>
         )}
 
         {/* QR Code Section */}
