@@ -1,6 +1,7 @@
 import { memo, useState, useEffect, useCallback, useMemo } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { translations } from "../translations";
+import { isChristmasBooking } from "../christmas";
 import { auth } from "../firebase";
 import { signInWithEmailAndPassword, signInAnonymously } from "firebase/auth";
 import {
@@ -179,6 +180,7 @@ function AdminView({
   const [adminSearch, setAdminSearch] = useState("");
   const [debouncedAdminSearch, setDebouncedAdminSearch] = useState("");
   const [adminStartDate, setAdminStartDate] = useState(todayStr);
+  const [christmasOnly, setChristmasOnly] = useState(false);
   const [adminEndDate, setAdminEndDate] = useState(todayStr);
   const [visibleBookingsCount, setVisibleBookingsCount] = useState(10);
 
@@ -275,6 +277,8 @@ function AdminView({
 
       if (debouncedAdminSearch) return matchesSearch;
 
+      if (christmasOnly) return isChristmasBooking(b);
+
       let matchesDate = true;
       let start = adminStartDate;
       let end = adminEndDate;
@@ -298,7 +302,7 @@ function AdminView({
 
       return matchesDate;
     });
-  }, [bookings, debouncedAdminSearch, adminStartDate, adminEndDate]);
+  }, [bookings, debouncedAdminSearch, adminStartDate, adminEndDate, christmasOnly]);
 
   const getOccupancy = useCallback(
     (date, restaurantId, time = null) => {
@@ -1568,16 +1572,31 @@ function AdminView({
               </button>
               <button
                 onClick={() => {
+                  setChristmasOnly(false);
                   setAdminStartDate("");
                   setAdminEndDate("");
                 }}
                 className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all ${
-                  !adminStartDate && !adminEndDate
+                  !christmasOnly && !adminStartDate && !adminEndDate
                     ? "bg-brand-blue text-white shadow-md"
                     : "bg-stone-50 text-stone-500"
                 }`}
               >
                 {t.showAll}
+              </button>
+              <button
+                onClick={() => {
+                  setChristmasOnly((prev) => !prev);
+                  setAdminStartDate("");
+                  setAdminEndDate("");
+                }}
+                className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all ${
+                  christmasOnly
+                    ? "bg-[#5c0f18] text-[#f7e7a1] border-[#d4a64a] shadow-md"
+                    : "bg-red-50 text-red-800 border-red-200"
+                }`}
+              >
+                🎄 Christmas
               </button>
             </div>
             <div className="flex items-center gap-2 w-full lg:w-auto">
@@ -1736,6 +1755,11 @@ function AdminView({
                       <span className="bg-brand-orange/10 text-brand-orange px-2 py-0.5 rounded text-xs font-bold whitespace-nowrap">
                         {t.roomNumber} {b.room}
                       </span>
+                      {isChristmasBooking(b) && (
+                        <span className="ms-1 bg-[#5c0f18] text-[#f7e7a1] px-2 py-0.5 rounded text-[10px] font-black whitespace-nowrap">
+                          🎄 Christmas
+                        </span>
+                      )}
                       {b.updatedBy && (
                         <span className="bg-blue-50 text-blue-500 px-2 py-0.5 rounded text-[10px] font-bold">
                           {t.addedBy} {b.updatedBy}

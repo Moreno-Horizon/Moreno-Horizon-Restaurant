@@ -48,6 +48,15 @@ const BookingView = lazy(() => import("./components/BookingView"));
 const AdminView = lazy(() => import("./components/AdminView"));
 const MenuView = lazy(() => import("./components/MenuView"));
 const TrackView = lazy(() => import("./components/TrackView"));
+const ChristmasView = lazy(() => import("./components/ChristmasView"));
+import {
+  CHRISTMAS,
+  getChristmasOccupancy,
+  isChristmasBooking,
+  isChristmasActive,
+  isChristmasDay,
+  getChristmasText,
+} from "./christmas";
 const SuccessView = lazy(() => import("./components/SuccessView"));
 const FeedbackView = lazy(() => import("./components/FeedbackView"));
 
@@ -174,6 +183,7 @@ export default function App() {
     shiftLimitItalian: 40,
     isClosedItalian: false,
     isClosedOriental: false,
+    christmasEnabled: true,
   });
 
   const [lang, setLang] = useState(
@@ -930,7 +940,11 @@ export default function App() {
       // Weekly Limit Validation based on Phone Number or Room
       const requestedDate = new Date(bookingData.date);
       const hasRecentBooking = bookings.some((b) => {
-        if (b.status !== "cancelled" && b.resId === bookingData.restaurant) {
+        if (
+          !isChristmasBooking(b) &&
+          b.status !== "cancelled" &&
+          b.resId === bookingData.restaurant
+        ) {
           const samePhone = b.phone === bookingData.phone;
           const sameRoom = b.room === bookingData.room;
 
@@ -1056,6 +1070,115 @@ export default function App() {
       }
     },
     [bookingData, blacklist, t, bookings, lang, cart, settings, playSound, findAvailableTable],
+  );
+
+  const christmasOccupied = useMemo(
+    () => getChristmasOccupancy(bookings),
+    [bookings],
+  );
+
+  const christmasActive =
+    isChristmasActive(todayStr) && settings.christmasEnabled !== false;
+  const christmasDayActive =
+    isChristmasDay(todayStr) && settings.christmasEnabled !== false;
+
+  const submitChristmasBooking = useCallback(
+    async ({ name, phone, room, guests, status }) => {
+      const xt = getChristmasText(lang);
+
+      // Blacklist check
+      const isBlacklisted = blacklist.some(
+        (item) => item.value === phone || item.value === room,
+      );
+      if (isBlacklisted) {
+        return { ok: false, error: xt.blacklisted };
+      }
+
+      // Duplicate check for Christmas dinner
+      const alreadyBooked = bookings.some(
+        (b) =>
+          isChristmasBooking(b) &&
+          b.status !== "cancelled" &&
+          (b.phone === phone || b.room === room),
+      );
+      if (alreadyBooked) {
+        return { ok: false, error: xt.alreadyBooked };
+      }
+
+      const id = Date.now();
+      const resLabel = `Christmas Dinner (${xt.placeValue})`;
+      const newBooking = {
+        id,
+        name,
+        phone,
+        room,
+        date: CHRISTMAS.date,
+        time: CHRISTMAS.time,
+        restaurant: resLabel,
+        resId: CHRISTMAS.restaurant,
+        event: CHRISTMAS.event,
+        guests: String(guests || "1"),
+        status: status || "pending",
+        orderDetails: xt.menuNote,
+        total: 0,
+        items: [],
+      };
+
+      try {
+        await setDoc(doc(db, "bookings", id.toString()), newBooking);
+      } catch (e) {
+        console.error("Firebase Christmas Booking Error:", e);
+        return { ok: false, error: xt.error };
+      }
+
+      // Google Sheets
+      const GOOGLE_SCRIPT_URL =
+        "https://script.google.com/macros/s/AKfycbzuLlQTV4efkbWC-NLzDfw26icAx4If8T8mkjhPATJtYxU07vdOVNLe1ZEo_W4EWBBZug/exec";
+      const formData = new FormData();
+      formData.append("Name", name);
+      formData.append("Phone", phone);
+      formData.append("Room", room);
+      formData.append("Restaurant", resLabel);
+      formData.append("Date", CHRISTMAS.date);
+      formData.append("Time", CHRISTMAS.time);
+      formData.append("Guests", String(guests || "1"));
+      formData.append("Order", `${xt.menuNote} [${CHRISTMAS.event}]`);
+      fetch(GOOGLE_SCRIPT_URL, {
+        method: "POST",
+        mode: "no-cors",
+        body: formData,
+      }).catch((err) => console.error("Sheet Error", err));
+
+      // Formspree email
+      const FORMSPREE_URL = "https://formspree.io/f/xnjldkek";
+      fetch(FORMSPREE_URL, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          _subject: `🎄 حجز عشاء الكريسماس - ${name} - Moreno Horizon`,
+          الاسم: name,
+          "رقم الهاتف": phone,
+          "رقم الغرفة": room,
+          المطعم: resLabel,
+          التاريخ: CHRISTMAS.date,
+          الوقت: CHRISTMAS.time,
+          "عدد الأفراد": String(guests || "1"),
+          الحالة: status || "pending",
+          الحدث: CHRISTMAS.event,
+        }),
+      }).catch((err) => console.error("Formspree Error", err));
+
+      playSound("success");
+      showToast(
+        `${status === "waitlist" ? xt.waitlistTitle : xt.successTitle} #MH-${String(id).slice(-4)}`,
+        5000,
+      );
+      return { ok: true, id, status: status || "pending" };
+    },
+    [blacklist, bookings, lang, playSound, showToast],
   );
 
   const addToCart = useCallback(
@@ -1272,6 +1395,8 @@ export default function App() {
         setIsLangOpen={setIsLangOpen}
         translations={translations}
         t={t}
+        todayStr={todayStr}
+        christmasActive={christmasActive}
       />
 
       {/* Cart Sidebar */}
@@ -1347,8 +1472,44 @@ export default function App() {
       <main className="flex-grow animate-fade-in pt-24 relative max-w-7xl mx-auto w-full px-4 md:px-8">
         <Suspense fallback={<FallbackLoader view={view} />}>
           {view === "home" && (
-            <Hero t={t} setView={setView} setToast={setToast} />
+            <Hero
+              t={t}
+              lang={lang}
+              todayStr={todayStr}
+              christmasActive={christmasActive}
+              setView={setView}
+              setToast={setToast}
+            />
           )}
+
+          {view === "christmas" &&
+            (settings.christmasEnabled !== false ? (
+              <ChristmasView
+                t={t}
+                lang={lang}
+                setView={setView}
+                occupiedSeats={christmasOccupied}
+                submitChristmasBooking={submitChristmasBooking}
+                todayStr={todayStr}
+              />
+            ) : (
+              <div className="max-w-2xl mx-auto py-20 px-4 text-center animate-fade-in">
+                <div className="bg-white p-10 rounded-[2.5rem] shadow-xl border border-stone-100">
+                  <p className="text-4xl mb-4">🎄</p>
+                  <h2 className="text-2xl font-serif font-bold text-brand-blue mb-3">
+                    {t.dir === "rtl"
+                      ? "صفحة عشاء الكريسماس متوقفة حالياً"
+                      : "Christmas Dinner page is currently disabled"}
+                  </h2>
+                  <button
+                    onClick={() => setView("home")}
+                    className="mt-4 px-8 py-3 rounded-full bg-brand-orange text-white font-bold hover:bg-brand-orangeHover transition-all"
+                  >
+                    {t.home}
+                  </button>
+                </div>
+              </div>
+            ))}
 
           {view === "menu" && (
             <MenuView
@@ -1369,6 +1530,7 @@ export default function App() {
             <div className="space-y-12">
               <BookingView
                 t={t}
+                lang={lang}
                 setView={setView}
                 bookingData={bookingData}
                 setBookingData={setBookingData}
@@ -1378,6 +1540,7 @@ export default function App() {
                 settings={settings}
                 availableTablesCount={availableTablesCount}
                 submitBooking={submitBooking}
+                christmasDayActive={christmasDayActive}
               />
               <TrackView t={t} bookings={bookings} />
             </div>

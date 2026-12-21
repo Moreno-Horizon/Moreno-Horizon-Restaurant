@@ -1,7 +1,11 @@
 import { memo } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
+import { isChristmasActive, getChristmasText } from "../christmas";
 
-const Hero = memo(({ t, setView }) => {
+const Hero = memo(({ t, lang, todayStr, christmasActive, setView }) => {
+  const showChristmas =
+    christmasActive !== undefined ? christmasActive : isChristmasActive(todayStr);
+  const xt = getChristmasText(lang);
   return (
     <div>
       <div className="relative min-h-[100dvh] flex items-center justify-center text-center text-white px-4">
@@ -59,6 +63,47 @@ const Hero = memo(({ t, setView }) => {
               <ArrowRight className={`w-6 h-6 transition-transform duration-300 group-hover:translate-x-2 ${t.dir === 'rtl' ? 'rotate-180' : ''}`} />
             </span>
           </button>
+
+          {showChristmas && (
+            <div className="mt-8 max-w-xl mx-auto">
+              <button
+                onClick={() => setView("christmas")}
+                className="w-full group relative overflow-hidden rounded-3xl p-5 md:p-6 border border-[#d4a64a]/50 shadow-2xl transition-all hover:scale-[1.02] active:scale-[0.98] text-start"
+                style={{
+                  background:
+                    "linear-gradient(120deg, rgba(74,12,18,0.92) 0%, rgba(43,5,9,0.95) 60%, rgba(92,15,24,0.92) 100%)",
+                }}
+              >
+                <div className="flex items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.25em] text-[#f7e7a1]">
+                      <Sparkles size={12} className="xmas-twinkle" />
+                      <span>{xt.bannerEyebrow}</span>
+                    </div>
+                    <h3 className="text-lg md:text-2xl font-serif font-bold xmas-gold-text">
+                      {xt.bannerTitle}
+                    </h3>
+                    <p className="text-xs md:text-sm font-bold text-[#fff7e6]/80">
+                      {xt.bannerText}
+                    </p>
+                  </div>
+                  <div
+                    className="shrink-0 px-4 py-2.5 rounded-full text-xs font-black text-[#2b0509] flex items-center gap-1.5 shadow-lg group-hover:shadow-[#d4a64a]/40 transition-all"
+                    style={{
+                      background:
+                        "linear-gradient(110deg, #d4a64a, #f7e7a1, #d4a64a)",
+                    }}
+                  >
+                    <span>{xt.bannerCta}</span>
+                    <ArrowRight
+                      size={14}
+                      className={t.dir === "rtl" ? "rotate-180" : ""}
+                    />
+                  </div>
+                </div>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

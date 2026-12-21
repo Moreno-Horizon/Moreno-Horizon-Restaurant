@@ -11,11 +11,15 @@ import {
   Users,
   Utensils,
   MessageSquare,
+  Sparkles,
+  ArrowRight,
 } from "lucide-react";
 import MagneticButton from "./MagneticButton";
+import { isChristmasDay, getChristmasText } from "../christmas";
 
 function BookingView({
   t,
+  lang,
   setView,
   bookingData,
   setBookingData,
@@ -23,7 +27,14 @@ function BookingView({
   getLocalDate,
   settings,
   availableTablesCount,
+  christmasDayActive,
 }) {
+  const closedForChristmas =
+    christmasDayActive !== undefined
+      ? christmasDayActive
+      : isChristmasDay(getLocalDate());
+  const xt = getChristmasText(lang);
+
   const canGoToMenu =
     bookingData.name &&
     bookingData.phone &&
@@ -31,6 +42,46 @@ function BookingView({
     bookingData.restaurant &&
     bookingData.guests &&
     bookingData.time;
+
+  if (closedForChristmas) {
+    return (
+      <div className="max-w-3xl mx-auto py-16 px-4 animate-fade-in">
+        <div
+          className="p-8 md:p-14 rounded-[2.5rem] shadow-2xl border border-[#d4a64a]/40 text-center text-[#fff7e6] relative overflow-hidden"
+          style={{
+            background:
+              "radial-gradient(ellipse at top, #5c0f18 0%, #3b0a0f 55%, #1c0407 100%)",
+          }}
+        >
+          <div className="w-20 h-20 rounded-full bg-[#d4a64a]/20 border-2 border-[#d4a64a] text-[#f7e7a1] flex items-center justify-center mx-auto mb-6">
+            <Sparkles size={38} className="xmas-twinkle" />
+          </div>
+          <h2 className="text-3xl md:text-5xl font-serif font-bold xmas-gold-text mb-4">
+            {xt.closedTitle}
+          </h2>
+          <p className="text-[#fff7e6]/85 text-base md:text-xl font-medium leading-relaxed max-w-xl mx-auto mb-8">
+            {xt.closedMsg}
+          </p>
+          <button
+            type="button"
+            onClick={() => setView("christmas")}
+            className="inline-flex items-center gap-3 px-10 py-5 rounded-full font-black text-lg text-[#2b0509] transition-all hover:scale-105 xmas-glow-btn"
+            style={{
+              background:
+                "linear-gradient(110deg, #b8862b 0%, #f7e7a1 50%, #d4a64a 100%)",
+            }}
+          >
+            <Sparkles size={20} />
+            <span>{xt.goToChristmas}</span>
+            <ArrowRight
+              size={20}
+              className={t.dir === "rtl" ? "rotate-180" : ""}
+            />
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-4xl mx-auto py-16 px-4 animate-fade-in">

@@ -13,8 +13,10 @@ import {
   Lock,
   ChevronDown,
   Calendar,
+  Sparkles,
 } from "lucide-react";
 import MorenoLogo from "./MorenoLogo";
+import { isChristmasActive, getChristmasText } from "../christmas";
 
 const Navbar = memo(({
   view,
@@ -32,11 +34,16 @@ const Navbar = memo(({
   setIsLangOpen,
   translations,
   t,
+  todayStr,
+  christmasActive,
 }) => {
   const [isBookingOpen, setIsBookingOpen] = useState(false);
+  const showChristmas =
+    christmasActive !== undefined ? christmasActive : isChristmasActive(todayStr);
+  const xt = getChristmasText(lang);
   return (
     <nav
-      className={`fixed top-0 left-0 right-0 z-[80] transition-all duration-500 ${isSidebarOpen ? "opacity-0" : "opacity-100"} ${view === "home" ? "bg-transparent" : "glass border-b border-stone-200/50 shadow-sm"}`}
+      className={`fixed top-0 left-0 right-0 z-[80] transition-all duration-500 ${isSidebarOpen ? "opacity-0" : "opacity-100"} ${view === "home" ? "bg-transparent" : view === "christmas" ? "bg-[#2b0509]/80 backdrop-blur-md border-b border-[#d4a64a]/30 shadow-sm" : "glass border-b border-stone-200/50 shadow-sm"}`}
     >
       <div className="max-w-7xl mx-auto px-4 md:px-8">
         <div className="flex items-center h-16 md:h-20">
@@ -119,13 +126,27 @@ const Navbar = memo(({
 
               <button
                 onClick={() => setView("admin")}
-                className={`text-[11px] tracking-[0.2em] uppercase font-black transition-all relative ${view === "admin" ? "text-brand-orange" : "text-stone-500 hover:text-brand-blue dark:text-stone-400"}`}
+                className={`text-[11px] tracking-[0.2em] uppercase font-black transition-all relative whitespace-nowrap ${view === "admin" ? "text-brand-orange" : "text-stone-500 hover:text-brand-blue dark:text-stone-400"}`}
               >
                 {t.admin}
                 {view === "admin" && (
                   <div className="absolute -bottom-1 left-0 w-full h-0.5 bg-brand-orange rounded-full animate-fade-in"></div>
                 )}
               </button>
+
+              {showChristmas && (
+                <button
+                  onClick={() => setView("christmas")}
+                  className={`text-[11px] tracking-[0.15em] uppercase font-black transition-all flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border whitespace-nowrap shrink-0 ${
+                    view === "christmas"
+                      ? "bg-[#d4a64a] text-[#2b0509] border-[#f7e7a1]"
+                      : "bg-[#4a0c12]/90 text-[#f7e7a1] border-[#d4a64a]/50 hover:bg-[#5c0f18]"
+                  }`}
+                >
+                  <Sparkles size={12} className="shrink-0 xmas-twinkle" />
+                  <span>{xt.nav}</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -236,6 +257,16 @@ const Navbar = memo(({
                   icon: <Utensils size={20} />,
                   color: "text-orange-500",
                 },
+                ...(showChristmas
+                  ? [
+                      {
+                        key: "christmas",
+                        icon: <Sparkles size={20} />,
+                        label: xt.nav,
+                        color: "text-red-700",
+                      },
+                    ]
+                  : []),
                 {
                   key: "admin",
                   icon: <Lock size={20} />,

@@ -388,6 +388,123 @@
   letter-spacing: 0;
 }
 
+/* ============================================================
+   🎄 Christmas Theme
+   ============================================================ */
+.xmas-snow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 70;
+}
+
+.xmas-flake {
+  position: absolute;
+  top: -5vh;
+  color: #fff;
+  user-select: none;
+  will-change: transform;
+  animation-name: xmasFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
+}
+
+@keyframes xmasFall {
+  0%   { transform: translate3d(0, -5vh, 0) rotate(0deg); }
+  50%  { transform: translate3d(var(--drift, 20px), 50vh, 0) rotate(180deg); }
+  100% { transform: translate3d(0, 105vh, 0) rotate(360deg); }
+}
+
+.xmas-gold-text {
+  background: linear-gradient(110deg, #b8862b 0%, #f7e7a1 25%, #d4a64a 50%, #fff3c4 70%, #b8862b 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: xmasShimmer 6s linear infinite;
+}
+
+@keyframes xmasShimmer {
+  to { background-position: 200% center; }
+}
+
+.xmas-twinkle {
+  animation: xmasTwinkle 2.4s ease-in-out infinite;
+}
+
+@keyframes xmasTwinkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50%      { opacity: 1;    transform: scale(1.15); }
+}
+
+.xmas-glow-btn {
+  box-shadow: 0 10px 40px -10px rgba(212, 166, 74, 0.7);
+}
+.xmas-glow-btn:hover {
+  box-shadow: 0 14px 50px -8px rgba(212, 166, 74, 0.95);
+}
+
+.xmas-input {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(212, 166, 74, 0.25);
+  color: #fff7e6;
+  padding: 1.1rem 1.25rem;
+  border-radius: 1rem;
+  font-weight: 700;
+  outline: none;
+  transition: all 0.3s;
+}
+.xmas-input::placeholder { color: rgba(255, 247, 230, 0.45); }
+.xmas-input:focus {
+  border-color: #d4a64a;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 0 0 3px rgba(212, 166, 74, 0.2);
+}
+.xmas-input option { background: #3b0a0f; color: #fff7e6; }
+
+/* Phone input inside the Christmas form */
+.xmas-phone .PhoneInput {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(212, 166, 74, 0.25);
+  padding: 1.1rem 1.25rem;
+  border-radius: 1rem;
+  transition: all 0.3s;
+}
+.xmas-phone .PhoneInput:focus-within {
+  border-color: #d4a64a;
+  box-shadow: 0 0 0 3px rgba(212, 166, 74, 0.2);
+}
+.xmas-phone .PhoneInputInput {
+  flex: 1;
+  min-width: 0;
+  background: transparent !important;
+  border: none !important;
+  outline: none;
+  font-weight: 700;
+  color: #fff7e6 !important;
+  padding-left: 0.5rem;
+}
+.xmas-phone .PhoneInputInput::placeholder { color: rgba(255, 247, 230, 0.45); }
+.xmas-phone .PhoneInputCountrySelectArrow { color: #d4a64a; opacity: 1; }
+
+/* Keep the dark-mode overrides from repainting the festive form */
+html.dark .xmas-scope input,
+html.dark .xmas-scope select {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(212, 166, 74, 0.25) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-flake, .xmas-gold-text, .xmas-twinkle { animation: none !important; }
+  .xmas-snow { display: none; }
+}
+
 /* Scroll Progress Bar */
 #scroll-progress {
   position: fixed;
