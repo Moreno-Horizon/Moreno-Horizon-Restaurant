@@ -513,14 +513,22 @@ export default function App() {
   const [users, setUsers] = useState([]);
   const settingsFetchedRef = useRef(false);
   const bookingsModeRef = useRef(null); // null | 'recent' | 'all'
+  const bookingsDaysRef = useRef(7);
   const adminMetaFetchedRef = useRef(false);
 
-  const getRecentStartDate = useCallback(() => {
+  const getDateDaysAgo = useCallback((days) => {
     const d = new Date();
-    d.setDate(d.getDate() - 14);
+    d.setDate(d.getDate() - days);
     const offset = d.getTimezoneOffset();
     const local = new Date(d.getTime() - offset * 60 * 1000);
     return local.toISOString().split("T")[0];
+  }, []);
+
+  const mergeBookings = useCallback((prev, incoming) => {
+    const map = new Map();
+    prev.forEach((b) => map.set(String(b.id), b));
+    incoming.forEach((b) => map.set(String(b.id), b));
+    return Array.from(map.values()).sort((a, b) => Number(b.id) - Number(a.id));
   }, []);
 
   const fetchUsers = useCallback(async () => {
@@ -565,7 +573,7 @@ export default function App() {
           ? query(collection(db, "bookings"))
           : query(
               collection(db, "bookings"),
-              where("date", ">=", getRecentStartDate()),
+              where("date", ">=", getDateDaysAgo(7)),
             );
 
         const snapshot = await getDocs(bookingsQuery);
@@ -575,12 +583,65 @@ export default function App() {
         }));
         data.sort((a, b) => Number(b.id) - Number(a.id));
         bookingsModeRef.current = targetMode;
-        setBookings(data);
+        if (!loadAll) bookingsDaysRef.current = 7;
+        setBookings((prev) => (loadAll ? data : mergeBookings(prev, data)));
       } catch (e) {
         console.error("Error fetching bookings:", e);
       }
     },
-    [view, getRecentStartDate],
+    [view, getDateDaysAgo, mergeBookings],
+  );
+
+  // Fetch the previous 7 days before the currently loaded window (zero re-reads!)
+  const loadMoreDays = useCallback(async () => {
+    const prevDays = bookingsDaysRef.current;
+    const start = getDateDaysAgo(prevDays + 7);
+    const end = getDateDaysAgo(prevDays);
+    try {
+      const q = query(
+        collection(db, "bookings"),
+        where("date", ">=", start),
+        where("date", "<", end),
+      );
+      const snapshot = await getDocs(q);
+      const data = snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      }));
+      bookingsDaysRef.current = prevDays + 7;
+      setBookings((prev) => mergeBookings(prev, data));
+      return { loaded: data.length, start, end, totalDays: prevDays + 7 };
+    } catch (e) {
+      console.error("Error loading more days:", e);
+      return { loaded: 0, start, end, error: true };
+    }
+  }, [getDateDaysAgo, mergeBookings]);
+
+  // Fetch only a specific date / range when admin picks an older date
+  const fetchBookingsByDateRange = useCallback(
+    async (start, end) => {
+      if (!start && !end) return;
+      try {
+        const s = start || end;
+        const e = end || start;
+        const from = s <= e ? s : e;
+        const to = s <= e ? e : s;
+        const q = query(
+          collection(db, "bookings"),
+          where("date", ">=", from),
+          where("date", "<=", to),
+        );
+        const snapshot = await getDocs(q);
+        const data = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
+        setBookings((prev) => mergeBookings(prev, data));
+      } catch (err) {
+        console.error("Error fetching date range:", err);
+      }
+    },
+    [mergeBookings],
   );
 
   const loadAllBookings = useCallback(
@@ -1611,6 +1672,8 @@ export default function App() {
               db={db}
               fetchUsers={fetchUsers}
               onLoadAllBookings={loadAllBookings}
+              onLoadMoreDays={loadMoreDays}
+              onFetchDateRange={fetchBookingsByDateRange}
               showToast={showToast}
               blacklist={blacklist}
               MENU_ITEMS={MENU_ITEMS}

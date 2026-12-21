@@ -70,6 +70,8 @@ function AdminView({
   db,
   fetchUsers,
   onLoadAllBookings,
+  onLoadMoreDays,
+  onFetchDateRange,
   showToast,
   blacklist,
   MENU_ITEMS,
@@ -184,11 +186,28 @@ function AdminView({
   const [adminEndDate, setAdminEndDate] = useState(todayStr);
   const [dashboardSection, setDashboardSection] = useState("bookings"); // 'bookings' | 'christmas'
   const [christmasSearch, setChristmasSearch] = useState("");
+  const [loadingMoreDays, setLoadingMoreDays] = useState(false);
+  const [loadedDaysWindow, setLoadedDaysWindow] = useState(7);
   const [visibleBookingsCount, setVisibleBookingsCount] = useState(10);
 
   useEffect(() => {
     setVisibleBookingsCount(10);
   }, [adminSearch, adminStartDate, adminEndDate]);
+
+  // When admin picks a specific date range older than loaded window, fetch only that range
+  useEffect(() => {
+    if (!onFetchDateRange) return;
+    if (!adminStartDate && !adminEndDate) return;
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - loadedDaysWindow);
+    const localCutoff = new Date(cutoff.getTime() - cutoff.getTimezoneOffset() * 60000)
+      .toISOString()
+      .split("T")[0];
+    const earliest = adminStartDate || adminEndDate;
+    if (earliest && earliest < localCutoff) {
+      onFetchDateRange(adminStartDate, adminEndDate);
+    }
+  }, [adminStartDate, adminEndDate, loadedDaysWindow, onFetchDateRange]);
 
   const [editingBooking, setEditingBooking] = useState(null);
   const [shareBooking, setShareBooking] = useState(null);
@@ -1918,6 +1937,33 @@ function AdminView({
                 }`}
               >
                 {t.yesterday}
+              </button>
+              <button
+                onClick={async () => {
+                  if (!onLoadMoreDays || loadingMoreDays) return;
+                  setLoadingMoreDays(true);
+                  const res = await onLoadMoreDays();
+                  if (res?.totalDays) {
+                    setLoadedDaysWindow(res.totalDays);
+                    if (res.start) setAdminStartDate(res.start);
+                    showToast(
+                      lang === "ar"
+                        ? `تم تحميل 7 أيام إضافية (${res.loaded} حجز)`
+                        : `Loaded 7 more days (${res.loaded} bookings)`,
+                    );
+                  }
+                  setLoadingMoreDays(false);
+                }}
+                disabled={loadingMoreDays}
+                className="px-4 py-2 rounded-xl text-xs font-bold border border-brand-orange/40 bg-orange-50 text-brand-orange hover:bg-brand-orange hover:text-white transition-all disabled:opacity-50"
+              >
+                {loadingMoreDays
+                  ? lang === "ar"
+                    ? "جاري التحميل..."
+                    : "Loading..."
+                  : lang === "ar"
+                    ? "مشاهدة المزيد (+7 أيام)"
+                    : "Load More (+7 Days)"}
               </button>
               <button
                 onClick={() => {
