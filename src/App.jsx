@@ -511,7 +511,18 @@ export default function App() {
   }, [lang]);
 
   const [users, setUsers] = useState([]);
-  
+  const settingsFetchedRef = useRef(false);
+  const bookingsModeRef = useRef(null); // null | 'recent' | 'all'
+  const adminMetaFetchedRef = useRef(false);
+
+  const getRecentStartDate = useCallback(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 14);
+    const offset = d.getTimezoneOffset();
+    const local = new Date(d.getTime() - offset * 60 * 1000);
+    return local.toISOString().split("T")[0];
+  }, []);
+
   const fetchUsers = useCallback(async () => {
     try {
       const snapshot = await getDocs(collection(db, "users"));
@@ -524,34 +535,58 @@ export default function App() {
       console.error("Error fetching users:", e);
     }
   }, []);
+
   const fetchSettings = useCallback(async () => {
     try {
       const docSnap = await getDoc(doc(db, "settings", "general"));
       if (docSnap.exists()) {
         setSettings((prev) => ({ ...prev, ...docSnap.data() }));
       }
+      settingsFetchedRef.current = true;
     } catch (e) {
       console.error("Error fetching settings:", e);
     }
   }, []);
 
-  const fetchBookings = useCallback(async () => {
-    try {
-      const bookingsQuery = view === "admin"
-        ? query(collection(db, "bookings"))
-        : query(collection(db, "bookings"), where("date", ">=", todayStr));
-      
-      const snapshot = await getDocs(bookingsQuery);
-      const data = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }));
-      data.sort((a, b) => b.id - a.id);
-      setBookings(data);
-    } catch (e) {
-      console.error("Error fetching bookings:", e);
-    }
-  }, [view, todayStr]);
+  const fetchBookings = useCallback(
+    async ({ loadAll = false, force = false } = {}) => {
+      // Public guests cannot read /bookings (blocked by Firestore rules).
+      // Only fetch when inside Admin Dashboard to avoid wasted reads & errors.
+      if (view !== "admin" && !force) return;
+
+      const targetMode = loadAll ? "all" : "recent";
+      if (!force && bookingsModeRef.current === targetMode) return;
+      if (!force && bookingsModeRef.current === "all" && targetMode === "recent") {
+        return;
+      }
+
+      try {
+        const bookingsQuery = loadAll
+          ? query(collection(db, "bookings"))
+          : query(
+              collection(db, "bookings"),
+              where("date", ">=", getRecentStartDate()),
+            );
+
+        const snapshot = await getDocs(bookingsQuery);
+        const data = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
+        data.sort((a, b) => Number(b.id) - Number(a.id));
+        bookingsModeRef.current = targetMode;
+        setBookings(data);
+      } catch (e) {
+        console.error("Error fetching bookings:", e);
+      }
+    },
+    [view, getRecentStartDate],
+  );
+
+  const loadAllBookings = useCallback(
+    () => fetchBookings({ loadAll: true, force: true }),
+    [fetchBookings],
+  );
 
   const [blacklist, setBlacklist] = useState([]);
   const [showWaitlistDialog, setShowWaitlistDialog] = useState(false);
@@ -592,38 +627,43 @@ export default function App() {
       setIsLoading(false);
     }, 2500);
 
-    fetchSettings();
+    // Fetch settings once per session (1 read total)
+    if (!settingsFetchedRef.current) {
+      fetchSettings();
+    }
     settingsLoaded = true;
     checkLoading();
 
-    fetchBookings();
+    // Only fetch bookings & admin metadata once when entering Admin Dashboard
+    if (view === "admin") {
+      fetchBookings({ loadAll: false });
+
+      if (!adminMetaFetchedRef.current) {
+        adminMetaFetchedRef.current = true;
+        fetchUsers();
+
+        const fetchBlacklist = async () => {
+          try {
+            const snapshot = await getDocs(collection(db, "blacklist"));
+            const data = snapshot.docs.map((doc) => ({
+              id: doc.id,
+              ...doc.data(),
+            }));
+            setBlacklist(data);
+          } catch (e) {
+            console.error("Error fetching blacklist:", e);
+          }
+        };
+        fetchBlacklist();
+      }
+    }
     bookingsLoaded = true;
     checkLoading();
-
-    if (view === "admin") {
-      fetchUsers();
-      
-
-      
-      const fetchBlacklist = async () => {
-        try {
-          const snapshot = await getDocs(collection(db, "blacklist"));
-          const data = snapshot.docs.map((doc) => ({
-            id: doc.id,
-            ...doc.data(),
-          }));
-          setBlacklist(data);
-        } catch (e) {
-          console.error("Error fetching blacklist:", e);
-        }
-      };
-      fetchBlacklist();
-    }
 
     return () => {
       clearTimeout(fallbackTimer);
     };
-  }, [todayStr, playSound, showToast, view, user]);
+  }, [view, user, fetchSettings, fetchBookings, fetchUsers]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1570,6 +1610,7 @@ export default function App() {
               users={users}
               db={db}
               fetchUsers={fetchUsers}
+              onLoadAllBookings={loadAllBookings}
               showToast={showToast}
               blacklist={blacklist}
               MENU_ITEMS={MENU_ITEMS}

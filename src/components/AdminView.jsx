@@ -69,6 +69,7 @@ function AdminView({
   users,
   db,
   fetchUsers,
+  onLoadAllBookings,
   showToast,
   blacklist,
   MENU_ITEMS,
@@ -1803,15 +1804,23 @@ function AdminView({
                                   <Edit size={15} />
                                 </button>
                               )}
-                              <button
-                                onClick={async () => {
-                                  if (!window.confirm(lang === "ar" ? "هل أنت متأكد من حذف هذا الحجز؟" : "Delete this booking?")) return;
-                                  await deleteDoc(doc(db, "bookings", b.id.toString()));
-                                }}
-                                className="text-stone-300 hover:text-red-500 p-2 rounded-xl hover:bg-red-50 transition-colors"
-                              >
-                                <Trash2 size={18} />
-                              </button>
+                              {!isReadOnlyUser && (
+                                <button
+                                  onClick={async () => {
+                                    if (!window.confirm(lang === "ar" ? "هل أنت متأكد من حذف هذا الحجز؟" : "Delete this booking?")) return;
+                                    try {
+                                      await deleteDoc(doc(db, "bookings", b.id.toString()));
+                                      showToast(lang === "ar" ? "تم حذف الحجز بنجاح" : "Booking deleted successfully");
+                                    } catch (err) {
+                                      console.error("Error deleting booking:", err);
+                                      showToast(lang === "ar" ? "فشل حذف الحجز" : "Failed to delete booking");
+                                    }
+                                  }}
+                                  className="text-stone-300 hover:text-red-500 p-2 rounded-xl hover:bg-red-50 transition-colors"
+                                >
+                                  <Trash2 size={18} />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -1914,6 +1923,7 @@ function AdminView({
                 onClick={() => {
                   setAdminStartDate("");
                   setAdminEndDate("");
+                  if (onLoadAllBookings) onLoadAllBookings();
                 }}
                 className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all ${
                   !adminStartDate && !adminEndDate
