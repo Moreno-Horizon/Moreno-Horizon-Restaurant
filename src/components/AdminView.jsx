@@ -93,13 +93,15 @@ function AdminView({
 
   const isReadOnlyUser = useMemo(() => {
     if (!currentUser) return false;
+    const role = (adminRole || currentUser.role || "").toLowerCase();
+    if (role === "fb" || role === "kitchen") return true;
     const name = (currentUser.name || "").toLowerCase();
     const username = (currentUser.username || "").toLowerCase();
     return name.startsWith("fb.name") || 
            username.startsWith("fb.name") || 
            name.startsWith("chef.name") || 
            username.startsWith("chef.name");
-  }, [currentUser]);
+  }, [currentUser, adminRole]);
 
   const isGrUser = useMemo(() => {
     if (!currentUser) return false;
@@ -1430,6 +1432,216 @@ function AdminView({
     document.body.removeChild(link);
   }, [filteredBookings, t, dateRangeLabel, MENU_ITEMS]);
 
+  const printChristmasReport = useCallback(() => {
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      showToast(t.allowPopups);
+      return;
+    }
+
+    const reportT = translations.en;
+    const activeGuests = filteredChristmasBookings
+      .filter((b) => b.status !== "cancelled" && b.status !== "waitlist")
+      .reduce((sum, b) => sum + (parseInt(b.guests) || 0), 0);
+    const totalAllGuests = filteredChristmasBookings.reduce(
+      (sum, b) => sum + (parseInt(b.guests) || 0),
+      0,
+    );
+
+    const rowsHtml =
+      filteredChristmasBookings.length === 0
+        ? `<tr><td colspan="7" style="text-align: center; font-style: italic; color: #888; padding: 15px;">No Christmas Dinner bookings</td></tr>`
+        : filteredChristmasBookings
+            .map((b) => {
+              const engStatus =
+                b.status === "pending"
+                  ? "Pending"
+                  : b.status === "confirmed"
+                    ? "Confirmed"
+                    : b.status === "waitlist"
+                      ? "Waitlist"
+                      : b.status === "cancelled"
+                        ? "Cancelled"
+                        : "Completed";
+              return `
+                <tr>
+                  <td>${b.time || CHRISTMAS.time}</td>
+                  <td>${b.name || "-"}</td>
+                  <td>${b.phone || "-"}</td>
+                  <td>${b.room || "-"}</td>
+                  <td style="text-align: center;">${b.guests || 0}</td>
+                  <td style="font-size: 11px;">${b.notes || "-"}</td>
+                  <td>${engStatus}</td>
+                </tr>
+              `;
+            })
+            .join("");
+
+    const content = `
+      <html>
+        <head>
+          <title>Christmas Dinner Report - ${CHRISTMAS.date}</title>
+          <style>
+            @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap');
+            body { font-family: 'Cairo', sans-serif; padding: 40px; direction: ltr; color: #1c1917; margin: 15mm; }
+            .header { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #d4a64a; padding-bottom: 20px; }
+            h1 { margin: 0; font-size: 24px; color: #5c0f18; }
+            .date { color: #78716c; font-weight: bold; margin-top: 5px; }
+            .summary { display: flex; justify-content: center; gap: 24px; margin-top: 12px; font-size: 13px; font-weight: bold; color: #5c0f18; }
+            table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 12px; }
+            th, td { border: 1px solid #e7e5e4; padding: 10px 8px; text-align: left; }
+            th { background-color: #fdf2f2; color: #5c0f18; font-weight: bold; }
+            .total-row { background-color: #f5f5f4; font-weight: bold; }
+            .footer { margin-top: 40px; text-align: center; font-size: 10px; color: #a8a29e; border-top: 1px solid #e7e5e4; padding-top: 20px; }
+            @page { size: auto; margin: 0mm; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <h1>🎄 Christmas Dinner Report</h1>
+            <div class="date">${CHRISTMAS.date} • ${CHRISTMAS.time} • Italian Restaurant</div>
+            <div class="summary">
+              <span>Booked Guests: ${activeGuests} / ${CHRISTMAS.capacity}</span>
+              <span>Total Bookings: ${filteredChristmasBookings.length}</span>
+            </div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>${reportT.time}</th>
+                <th>${reportT.bookingName}</th>
+                <th>Phone</th>
+                <th>${reportT.room}</th>
+                <th>${reportT.guests}</th>
+                <th>Notes</th>
+                <th>${reportT.status}</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+            <tfoot>
+              <tr class="total-row">
+                <td colspan="4" style="text-align: right;">${reportT.totalPax} (Active / All):</td>
+                <td style="text-align: center;">${activeGuests} / ${totalAllGuests}</td>
+                <td colspan="2"></td>
+              </tr>
+            </tfoot>
+          </table>
+          <div class="footer">
+            <p>© ${new Date().getFullYear()} Moreno Horizon SPA & RESORT</p>
+          </div>
+        </body>
+      </html>
+    `;
+
+    printWindow.document.write(content);
+    printWindow.document.close();
+    setTimeout(() => {
+      printWindow.focus();
+      printWindow.print();
+    }, 500);
+  }, [filteredChristmasBookings, showToast, t]);
+
+  const exportChristmasToExcel = useCallback(() => {
+    const reportT = translations.en;
+    const headers = [
+      "ID",
+      reportT.date,
+      reportT.time,
+      reportT.fullName,
+      "Phone",
+      reportT.room,
+      reportT.bookingGuests,
+      reportT.status,
+      reportT.notesLabel || "Notes",
+    ];
+    const rows = filteredChristmasBookings.map((b) => [
+      b.id,
+      b.date || CHRISTMAS.date,
+      b.time || CHRISTMAS.time,
+      `"${b.name || ""}"`,
+      `"${b.phone || ""}"`,
+      `"${b.room || ""}"`,
+      b.guests || 0,
+      b.status === "pending"
+        ? "Pending"
+        : b.status === "confirmed"
+          ? "Confirmed"
+          : b.status === "waitlist"
+            ? "Waitlist"
+            : b.status === "cancelled"
+              ? "Cancelled"
+              : "Completed",
+      `"${(b.notes || "").replace(/"/g, "'")}"`,
+    ]);
+
+    const csvContent = [headers, ...rows].map((e) => e.join(",")).join("\n");
+    const blob = new Blob([`\ufeff${csvContent}`], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    link.setAttribute("href", url);
+    link.setAttribute("download", `christmas_bookings_${CHRISTMAS.date}.csv`);
+    link.style.visibility = "hidden";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }, [filteredChristmasBookings]);
+
+  const sendChristmasEmailReport = useCallback(async () => {
+    if (!settings.reportEmail) {
+      showToast(t.incompleteBooking);
+      return;
+    }
+
+    showToast(t.savingReservation);
+
+    const totalPax = filteredChristmasBookings
+      .filter((b) => b.status !== "cancelled" && b.status !== "waitlist")
+      .reduce((sum, b) => sum + (parseInt(b.guests) || 0), 0);
+
+    try {
+      const GOOGLE_SCRIPT_URL = import.meta.env.VITE_GOOGLE_SCRIPT_URL;
+      if (!GOOGLE_SCRIPT_URL) {
+        showToast(
+          t.dir === "rtl"
+            ? "يرجى إضافة رابط Google Apps Script في الإعدادات"
+            : "Please add Google Apps Script URL in .env",
+        );
+        return;
+      }
+
+      const payload = {
+        command: "sendReport",
+        targetEmail: settings.reportEmail,
+        date: `Christmas Dinner (${CHRISTMAS.date})`,
+        totalPax,
+        bookings: filteredChristmasBookings.map((b) => ({
+          time: b.time || CHRISTMAS.time,
+          name: b.name,
+          phone: b.phone,
+          room: b.room,
+          guests: b.guests,
+          restaurant: "Christmas Dinner - Italian Restaurant",
+          resId: "italian",
+          notes: b.notes || "",
+        })),
+      };
+
+      await fetch(GOOGLE_SCRIPT_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify(payload),
+      });
+
+      showToast(t.reportSent);
+    } catch (e) {
+      console.error(e);
+      showToast(t.error);
+    }
+  }, [filteredChristmasBookings, settings.reportEmail, showToast, t]);
+
   if (!isAdminAuth) {
     return (
       <div className="max-w-7xl mx-auto py-16 px-4 animate-fade-in">
@@ -1489,7 +1701,11 @@ function AdminView({
                     ? t.mainAdminRole
                     : adminRole === "manager"
                       ? (lang === "ar" ? "مدير" : "Manager")
-                      : t.staffRole}
+                      : adminRole === "fb"
+                        ? (lang === "ar" ? "الأغذية والمشروبات (F&B)" : "F&B")
+                        : adminRole === "kitchen"
+                          ? (lang === "ar" ? "المطبخ" : "Kitchen")
+                          : t.staffRole}
               </p>
             </div>
             <div className="flex flex-wrap gap-3 w-full md:w-auto justify-center md:justify-end">
@@ -1688,6 +1904,34 @@ function AdminView({
                   }}
                 />
               </div>
+
+              {/* Christmas Report Actions (Visible to Admin, Manager, Staff, F&B, Kitchen) */}
+              <div className="flex flex-wrap gap-3 mt-6 pt-6 border-t border-[#d4a64a]/25">
+                <button
+                  type="button"
+                  onClick={printChristmasReport}
+                  className="bg-[#d4a64a] text-[#2b0509] px-6 py-3 rounded-xl font-black text-xs flex items-center gap-2 hover:bg-[#f7e7a1] transition-all shadow-md cursor-pointer"
+                >
+                  <Printer size={16} />
+                  {lang === "ar" ? "طباعة تقرير الكريسماس" : "Print Christmas Report"}
+                </button>
+                <button
+                  type="button"
+                  onClick={exportChristmasToExcel}
+                  className="bg-green-600 text-white px-6 py-3 rounded-xl font-black text-xs flex items-center gap-2 hover:bg-green-700 transition-all shadow-md cursor-pointer"
+                >
+                  <QrCode size={16} />
+                  {t.exportExcel}
+                </button>
+                <button
+                  type="button"
+                  onClick={sendChristmasEmailReport}
+                  className="bg-white/15 text-[#fff7e6] border border-[#d4a64a]/40 px-6 py-3 rounded-xl font-black text-xs flex items-center gap-2 hover:bg-white/25 transition-all shadow-md cursor-pointer"
+                >
+                  <Mail size={16} />
+                  {t.sendReport}
+                </button>
+              </div>
             </div>
 
             {/* Dedicated Christmas Bookings Table */}
@@ -1780,7 +2024,7 @@ function AdminView({
                           </td>
                           <td className="p-5">
                             <div className="flex flex-wrap gap-2">
-                              {(b.status === "pending" || b.status === "waitlist") && (
+                              {(b.status === "pending" || b.status === "waitlist") && !isReadOnlyUser && (
                                 <button
                                   onClick={async () =>
                                     await updateDoc(doc(db, "bookings", b.id.toString()), {
@@ -1794,7 +2038,7 @@ function AdminView({
                                   <CheckCircle size={15} /> {t.confirm}
                                 </button>
                               )}
-                              {b.status === "pending" && (
+                              {b.status === "pending" && !isReadOnlyUser && (
                                 <button
                                   onClick={async () =>
                                     await updateDoc(doc(db, "bookings", b.id.toString()), {
@@ -2466,44 +2710,43 @@ function AdminView({
 
 
 
-        {/* Administrative & Analytics Panels */}
-        {(isSuperAdmin || adminRole === "main" || adminRole === "manager" || isReadOnlyUser) && (
+        {/* Analytics Dashboard (Visible to Admin, Manager, Staff, F&B, Kitchen) */}
+        <div className="space-y-8 animate-fade-in mt-12">
+          <AnalyticsDashboard bookings={bookings} t={t} lang={lang} />
+        </div>
+
+        {/* Administrative Panels (Admin & Manager only) */}
+        {(isSuperAdmin || adminRole === "main" || adminRole === "manager") && !isReadOnlyUser && (
           <div className="space-y-8 animate-fade-in mt-12">
-            <AnalyticsDashboard bookings={bookings} t={t} lang={lang} />
+            {(isSuperAdmin || adminRole === "main") && (
+              <CustomerDatabasePanel bookings={bookings} t={t} />
+            )}
             
-            {!isReadOnlyUser && (
-              <>
-                {(isSuperAdmin || adminRole === "main") && (
-                  <CustomerDatabasePanel bookings={bookings} t={t} />
-                )}
-                
-                <FeedbackPanel db={db} t={t} lang={lang} showToast={showToast} />
+            <FeedbackPanel db={db} t={t} lang={lang} showToast={showToast} />
 
-                <SettingsPanel
-                  settings={settings}
-                  t={t}
-                  onSave={updateSettingsInDB}
-                  isSuperAdmin={isSuperAdmin}
-                  lang={lang}
-                />
+            <SettingsPanel
+              settings={settings}
+              t={t}
+              onSave={updateSettingsInDB}
+              isSuperAdmin={isSuperAdmin}
+              lang={lang}
+            />
 
-                {isSuperAdmin && (
-                  <UsersPanel users={users} t={t} db={db} showToast={showToast} lang={lang} addLog={addLog} fetchUsers={fetchUsers} />
-                )}
+            {isSuperAdmin && (
+              <UsersPanel users={users} t={t} db={db} showToast={showToast} lang={lang} addLog={addLog} fetchUsers={fetchUsers} />
+            )}
 
-                <BlacklistPanel
-                  blacklist={blacklist}
-                  t={t}
-                  db={db}
-                  showToast={showToast}
-                  currentUser={currentUser}
-                  lang={lang}
-                />
+            <BlacklistPanel
+              blacklist={blacklist}
+              t={t}
+              db={db}
+              showToast={showToast}
+              currentUser={currentUser}
+              lang={lang}
+            />
 
-                {isSuperAdmin && (
-                  <LogsPanel logs={logs} t={t} lang={lang} />
-                )}
-              </>
+            {isSuperAdmin && (
+              <LogsPanel logs={logs} t={t} lang={lang} />
             )}
           </div>
         )}

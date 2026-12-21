@@ -82,6 +82,8 @@ const UserRow = ({ user, t, db, onDelete, lang, showToast, fetchUsers }) => {
             <option value="staff">{lang === "ar" ? "موظف" : "Staff"}</option>
             <option value="manager">{lang === "ar" ? "مدير" : "Manager"}</option>
             <option value="main">{lang === "ar" ? "أدمن" : "Admin"}</option>
+            <option value="fb">{lang === "ar" ? "الأغذية والمشروبات (F&B)" : "F&B"}</option>
+            <option value="kitchen">{lang === "ar" ? "المطبخ (Kitchen)" : "Kitchen"}</option>
           </select>
         </td>
         <td className="p-4 text-center">
@@ -112,18 +114,26 @@ const UserRow = ({ user, t, db, onDelete, lang, showToast, fetchUsers }) => {
       <td className="p-4 text-center">
         <span
           className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${
-            user.role === "main" 
-              ? "bg-brand-blue text-white" 
+            user.role === "main"
+              ? "bg-brand-blue text-white"
               : user.role === "manager"
                 ? "bg-emerald-500 text-white"
-                : "bg-stone-100 text-stone-500"
+                : user.role === "fb"
+                  ? "bg-purple-600 text-white"
+                  : user.role === "kitchen"
+                    ? "bg-amber-600 text-white"
+                    : "bg-stone-100 text-stone-500"
           }`}
         >
-          {user.role === "main" 
+          {user.role === "main"
             ? (lang === "ar" ? "أدمن" : "Admin")
             : user.role === "manager"
               ? (lang === "ar" ? "مدير" : "Manager")
-              : (lang === "ar" ? "موظف" : "Staff")}
+              : user.role === "fb"
+                ? (lang === "ar" ? "الأغذية والمشروبات (F&B)" : "F&B")
+                : user.role === "kitchen"
+                  ? (lang === "ar" ? "المطبخ" : "Kitchen")
+                  : (lang === "ar" ? "موظف" : "Staff")}
         </span>
       </td>
       <td className="p-4 text-center">
@@ -275,6 +285,8 @@ const UsersPanel = React.memo(function UsersPanel({
           <option value="staff">{lang === "ar" ? "موظف" : "Staff"}</option>
           <option value="manager">{lang === "ar" ? "مدير" : "Manager"}</option>
           <option value="main">{lang === "ar" ? "أدمن" : "Admin"}</option>
+          <option value="fb">{lang === "ar" ? "الأغذية والمشروبات (F&B)" : "F&B"}</option>
+          <option value="kitchen">{lang === "ar" ? "المطبخ (Kitchen)" : "Kitchen"}</option>
         </select>
         <button
           onClick={handleAddUser}
