@@ -1,6 +1,6 @@
 import React from "react";
 
-const LogsPanel = React.memo(function LogsPanel({ logs, t, lang }) {
+const LogsPanel = React.memo(function LogsPanel({ logs, lang }) {
   const getActionStyles = (action, lang) => {
     const normalized = action?.toLowerCase() || "";
     

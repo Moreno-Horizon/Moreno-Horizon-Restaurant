@@ -13,20 +13,26 @@ const firebaseConfig = {
 
 const secondaryApp = getApps().find(app => app.name === "Secondary") || initializeApp(firebaseConfig, "Secondary");
 const secondaryAuth = getAuth(secondaryApp);
-import { doc, setDoc, deleteDoc, serverTimestamp, collection, addDoc } from "firebase/firestore";
-import { Users, RefreshCw, Plus, Edit, Trash2, Check, X } from "lucide-react";
+import { doc, setDoc, deleteDoc, serverTimestamp } from "firebase/firestore";
+import { Users, Plus, Edit, Trash2, Check, X } from "lucide-react";
 
 
 
 
-const UserRow = ({ user, t, db, onDelete, lang, showToast, fetchUsers }) => {
+const UserRow = ({ user, db, onDelete, lang, showToast, fetchUsers }) => {
   const [isEditing, setIsEditing] = useState(false);
-  const [editData, setEditData] = useState({ ...user });
+  const [editData, setEditData] = useState({
+    name: user.name || "",
+    username: user.username || "",
+    role: user.role || "staff",
+  });
 
   const handleUpdate = async () => {
     try {
       await setDoc(doc(db, "users", user.id), {
-        ...editData,
+        name: editData.name,
+        username: editData.username,
+        role: editData.role,
         updatedAt: serverTimestamp(),
       }, { merge: true });
       
@@ -65,13 +71,8 @@ const UserRow = ({ user, t, db, onDelete, lang, showToast, fetchUsers }) => {
             className="w-full bg-white p-2 rounded-lg border border-stone-200 text-sm font-bold"
           />
         </td>
-        <td className="p-4">
-          <input
-            type="text"
-            value={editData.password}
-            onChange={(e) => setEditData({ ...editData, password: e.target.value })}
-            className="w-full bg-white p-2 rounded-lg border border-stone-200 text-sm font-bold"
-          />
+        <td className="p-4 text-stone-400 font-mono text-xs" title={lang === "ar" ? "تُدار كلمة المرور بأمان عبر Firebase Auth" : "Managed securely via Firebase Auth"}>
+          ••••••••
         </td>
         <td className="p-4">
           <select
@@ -180,7 +181,6 @@ const UsersPanel = React.memo(function UsersPanel({
       await setDoc(doc(db, "users", user.uid), {
         name: newUserName,
         username: newUserUsername,
-        password: newUserPass,
         role: newUserRole,
         createdAt: serverTimestamp(),
       });
@@ -329,7 +329,7 @@ const UsersPanel = React.memo(function UsersPanel({
               </tr>
             )}
             {users.map((user) => (
-              <UserRow key={user.id} user={user} t={t} db={db} onDelete={handleDeleteUser} lang={lang} showToast={showToast} fetchUsers={fetchUsers} />
+              <UserRow key={user.id} user={user} db={db} onDelete={handleDeleteUser} lang={lang} showToast={showToast} fetchUsers={fetchUsers} />
             ))}
           </tbody>
         </table>

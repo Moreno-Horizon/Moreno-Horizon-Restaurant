@@ -1,4 +1,4 @@
-const CACHE_NAME = 'moreno-horizon-v3'; // Updated version
+const CACHE_NAME = 'moreno-horizon-v4';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -7,8 +7,10 @@ const ASSETS_TO_CACHE = [
   '/manifest.json'
 ];
 
+const STATIC_ASSET_REGEX = /\/assets\/|\.(?:webp|png|jpg|jpeg|svg|ico|woff2?)$/i;
+
 self.addEventListener('install', (event) => {
-  self.skipWaiting(); // Force the waiting service worker to become the active service worker.
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(ASSETS_TO_CACHE);
@@ -22,42 +24,53 @@ self.addEventListener('activate', (event) => {
       return Promise.all(
         cacheNames.map((cacheName) => {
           if (cacheName !== CACHE_NAME) {
-            return caches.delete(cacheName); // Clean up old caches
+            return caches.delete(cacheName);
           }
         })
       );
-    }).then(() => self.clients.claim()) // Claim clients immediately
+    }).then(() => self.clients.claim())
   );
 });
 
-// Network First, fallback to cache
 self.addEventListener('fetch', (event) => {
-  // Only handle GET requests
   if (event.request.method !== 'GET') return;
 
-  // Do not intercept cross-origin requests (like Firebase Firestore)
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
-
-  // Do not intercept chrome-extension requests
   if (url.protocol === 'chrome-extension:') return;
 
+  // Cache First for hashed build assets and static images/fonts
+  if (STATIC_ASSET_REGEX.test(url.pathname)) {
+    event.respondWith(
+      caches.match(event.request).then((cachedResponse) => {
+        if (cachedResponse) return cachedResponse;
+        return fetch(event.request).then((response) => {
+          if (response && response.status === 200 && response.type === 'basic') {
+            const responseToCache = response.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseToCache).catch((err) => console.error('Cache put error:', err));
+            });
+          }
+          return response;
+        });
+      })
+    );
+    return;
+  }
+
+  // Network First, fallback to cache for HTML / navigation / other requests
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        // If we got a valid response, clone it and cache it for future fallback
         if (response && response.status === 200 && response.type === 'basic') {
           const responseToCache = response.clone();
           caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache).catch(err => console.error("Cache put error:", err));
+            cache.put(event.request, responseToCache).catch((err) => console.error('Cache put error:', err));
           });
         }
         return response;
       })
-      .catch(() => {
-        // If network fails, try the cache
-        return caches.match(event.request);
-      })
+      .catch(() => caches.match(event.request))
   );
 });
 
@@ -69,14 +82,12 @@ self.addEventListener('notificationclick', (event) => {
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
-      // Check if there is already a window/tab open with our URL
       for (let i = 0; i < windowClients.length; i++) {
         const client = windowClients[i];
         if (client.url.startsWith(self.location.origin) && 'focus' in client) {
           return client.focus();
         }
       }
-      // If no window/tab is open, open a new one
       if (self.clients.openWindow) {
         return self.clients.openWindow(urlToOpen);
       }

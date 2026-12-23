@@ -71,7 +71,7 @@ export const MENU_ITEMS = [
       it: "Tutti gli articoli",
     },
     price: 0,
-    img: "/oriental_menu.png",
+    img: "/oriental_menu.webp",
     desc: {
       ar: "المنيو الشرقي كامل لعدد الأفراد المختار",
       en: "Full Oriental Menu for the selected number of guests",

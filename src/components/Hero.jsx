@@ -12,6 +12,8 @@ const Hero = memo(({ t, lang, todayStr, christmasActive, setView }) => {
         <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/40 to-black/80 z-10" />
         <img
           src="/hero-bg.webp"
+          alt=""
+          fetchPriority="high"
           className="absolute inset-0 w-full h-full object-cover scale-105 animate-[pulse_20s_ease-in-out_infinite_alternate]"
           decoding="async"
         />

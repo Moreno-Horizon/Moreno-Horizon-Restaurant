@@ -1,5 +1,5 @@
 import React from "react";
-import { Utensils, ArrowLeftRight, XCircle, UserPlus, CheckCircle, Unlock, Printer, Phone, Sparkles } from "lucide-react";
+import { Utensils, ArrowLeftRight, XCircle, UserPlus, CheckCircle, Unlock, Printer, Phone } from "lucide-react";
 
 const TableMapPanel = ({
   lang,

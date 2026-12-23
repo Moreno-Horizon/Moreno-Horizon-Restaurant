@@ -38,7 +38,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
                     {t.mainAdminRole} {t.password}
                   </label>
                   <input
-                    type="text"
+                    type="password"
                     value={localSettings.adminPass || ""}
                     onChange={(e) =>
                       setLocalSettings({

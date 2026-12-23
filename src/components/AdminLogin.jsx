@@ -64,6 +64,7 @@ const AdminLogin = ({ adminUser, setAdminUser, adminPass, setAdminPass, onLogin,
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? (lang === "ar" ? "إخفاء كلمة المرور" : "Hide password") : (lang === "ar" ? "إظهار كلمة المرور" : "Show password")}
               className={`absolute ${isRtl ? "left-4" : "right-4"} top-1/2 -translate-y-1/2 text-stone-400 hover:text-brand-orange transition-colors p-1 cursor-pointer`}
             >
               {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}

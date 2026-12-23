@@ -14,7 +14,6 @@ import {
   Check,
   Trash2,
   Mail,
-  Plus,
   Edit,
   Utensils,
   Share2,
@@ -22,12 +21,6 @@ import {
   Bell,
   ChefHat,
   Sparkles,
-  Unlock,
-  Phone,
-  ArrowLeftRight,
-  UserPlus,
-  BellRing,
-  Send,
 } from "lucide-react";
 import AdminLogin from "./AdminLogin";
 import SettingsPanel from "./admin/SettingsPanel";
@@ -37,7 +30,6 @@ import BlacklistPanel from "./admin/BlacklistPanel";
 import CustomerDatabasePanel from "./admin/CustomerDatabasePanel";
 import AnalyticsDashboard from "./admin/AnalyticsDashboard";
 import FeedbackPanel from "./admin/FeedbackPanel";
-import TableMapPanel from "./admin/TableMapPanel";
 import ReminderCenterPanel from "./admin/ReminderCenterPanel";
 import WaitlistManagerPanel from "./admin/WaitlistManagerPanel";
 import OrderEditorModal from "./admin/OrderEditorModal";
@@ -48,14 +40,12 @@ import {
   serverTimestamp,
   query,
   collection,
-  where,
   getDocs,
   setDoc,
   getDoc,
   addDoc,
   orderBy,
   limit,
-  onSnapshot,
 } from "firebase/firestore";
 
 function AdminView({
@@ -75,7 +65,6 @@ function AdminView({
   showToast,
   blacklist,
   MENU_ITEMS,
-  setView,
 }) {
   // --- Admin Auth & User States ---
   const [isAdminAuth, setIsAdminAuth] = useState(
@@ -109,10 +98,6 @@ function AdminView({
     const username = (currentUser.username || "").toLowerCase();
     return name.startsWith("gr.name") || username.startsWith("gr.name");
   }, [currentUser]);
-
-  useEffect(() => {
-    showToast("AdminView Mounted", 1000);
-  }, [showToast]);
 
   useEffect(() => {
     if (adminRole === "main") {
@@ -160,7 +145,6 @@ function AdminView({
       const user = userCredential.user;
       
       // Fetch user doc from Firestore using UID
-      console.log("Searching for user doc with UID:", user.uid);
       const userDoc = await getDoc(doc(db, "users", user.uid));
       if (userDoc.exists()) {
         const userData = userDoc.data();
@@ -213,7 +197,7 @@ function AdminView({
 
   const [editingBooking, setEditingBooking] = useState(null);
   const [shareBooking, setShareBooking] = useState(null);
-  const [selectedMapRes, setSelectedMapRes] = useState("italian");
+  const [selectedMapRes] = useState("italian");
   const [selectedMapTime, setSelectedMapTime] = useState(settings?.shift1 || "18:30 - 19:30");
 
   useEffect(() => {
@@ -224,9 +208,8 @@ function AdminView({
     }
   }, [settings]);
 
-  const [selectedMapTable, setSelectedMapTable] = useState(null);
-  const [movingBooking, setMovingBooking] = useState(null);
-  
+  const [selectedMapTable] = useState(null);
+
   // Quick walk-in states
   const [showWalkInModal, setShowWalkInModal] = useState(false);
   const [walkInName, setWalkInName] = useState("");
@@ -617,42 +600,6 @@ function AdminView({
     return qualifyingTables[0].name;
   }, [bookings, ITALIAN_TABLES, ORIENTAL_TABLES]);
 
-  const activeMapBookings = useMemo(() => {
-    const targetDate = adminStartDate || todayStr;
-    const isItalianBooking = (b) => {
-      const rId = (b.resId || "").toLowerCase();
-      const rName = (b.restaurant || "").toLowerCase();
-      return rId === "italian" || rName.includes("italian") || rName.includes("إيطالي") || rName.includes("ايطالي");
-    };
-    const isOrientalBooking = (b) => {
-      const rId = (b.resId || "").toLowerCase();
-      const rName = (b.restaurant || "").toLowerCase();
-      return rId === "oriental" || rName.includes("oriental") || rName.includes("شرقي") || rName.includes("عربي");
-    };
-
-    return bookings.filter((b) => {
-      const isConfirmed = b.status === "confirmed" || b.status === "completed" || b.status === "pending";
-      const isSameDate = b.date === targetDate;
-      const isSameRes = selectedMapRes === "italian" ? isItalianBooking(b) : isOrientalBooking(b);
-      const isSameTime = selectedMapRes === "oriental" || b.time === selectedMapTime;
-      return isConfirmed && isSameDate && isSameRes && isSameTime;
-    });
-  }, [bookings, adminStartDate, todayStr, selectedMapRes, selectedMapTime]);
-
-  const bookingsByTable = useMemo(() => {
-    const map = {};
-    activeMapBookings.forEach((b) => {
-      if (b.tableNo) {
-        map[b.tableNo.toString()] = b;
-      }
-    });
-    return map;
-  }, [activeMapBookings]);
-
-  const unassignedBookings = useMemo(() => {
-    return activeMapBookings.filter((b) => !b.tableNo);
-  }, [activeMapBookings]);
-
   // --- Upcoming Reminders Memoized selectors ---
   const getBookingStartMs = useCallback((bookingDate, bookingTimeRange) => {
     if (!bookingDate || !bookingTimeRange) return null;
@@ -735,32 +682,6 @@ function AdminView({
     [t, db, showToast],
   );
 
-  const assignTableToBooking = useCallback(async (booking, tableNo) => {
-    try {
-      await updateDoc(doc(db, "bookings", booking.id), {
-        tableNo: tableNo,
-      });
-      await addLog("assign_table", `${lang === "ar" ? "تسكين" : "Seated"} ${booking.name} (${lang === "ar" ? "غرفة" : "Room"} ${booking.room}) ${lang === "ar" ? "على طاولة" : "at table"} ${tableNo}`);
-      showToast(lang === "ar" ? "تم تسكين الضيف في الطاولة بنجاح! 🪑" : "Guest assigned to table successfully! 🪑");
-    } catch (err) {
-      console.error("Error assigning table:", err);
-      showToast(lang === "ar" ? "فشل تحديد الطاولة" : "Failed to assign table");
-    }
-  }, [db, lang, showToast, addLog]);
-
-  const unassignTable = useCallback(async (booking) => {
-    try {
-      await updateDoc(doc(db, "bookings", booking.id), {
-        tableNo: "",
-      });
-      await addLog("unassign_table", `${lang === "ar" ? "إلغاء تسكين" : "Unseated"} ${booking.name} (${lang === "ar" ? "غرفة" : "Room"} ${booking.room})`);
-      showToast(lang === "ar" ? "تم تحرير الطاولة!" : "Table unassigned successfully!");
-    } catch (err) {
-      console.error("Error unassigning table:", err);
-      showToast(lang === "ar" ? "فشل إلغاء تعيين الطاولة" : "Failed to unassign table");
-    }
-  }, [db, lang, showToast, addLog]);
-
   const handleDeleteBooking = useCallback(async (booking) => {
     if (!window.confirm(lang === "ar" ? "هل أنت متأكد من حذف هذا الحجز؟" : "Are you sure you want to delete this booking?")) return;
     try {
@@ -772,21 +693,6 @@ function AdminView({
       showToast(lang === "ar" ? "فشل حذف الحجز" : "Failed to delete booking");
     }
   }, [db, lang, showToast, addLog]);
-
-  const completeBookingFromMap = useCallback(async (bookingId) => {
-    try {
-      await updateDoc(doc(db, "bookings", bookingId), {
-        status: "completed",
-        updatedAt: serverTimestamp(),
-      });
-      const booking = bookings.find(b => b.id.toString() === bookingId.toString());
-      await addLog("complete_booking", `${lang === "ar" ? "إكمال حجز" : "Completed booking for"} ${booking?.name || bookingId} (${lang === "ar" ? "غرفة" : "Room"} ${booking?.room || "N/A"})`);
-      showToast(lang === "ar" ? "تم إنهاء الحجز وتحرير الطاولة بنجاح! ✅" : "Booking marked as completed and table freed! ✅");
-    } catch (err) {
-      console.error("Error completing booking:", err);
-      showToast(lang === "ar" ? "فشل إنهاء الحجز" : "Failed to complete booking");
-    }
-  }, [db, lang, showToast, addLog, bookings]);
 
   const saveWalkInBooking = useCallback(async () => {
     if (!walkInName || !walkInGuests) {

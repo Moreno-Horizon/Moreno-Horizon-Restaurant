@@ -10,12 +10,9 @@ import {
 import {
   collection,
   doc,
-  onSnapshot,
   setDoc,
   query,
   where,
-  orderBy,
-  limit,
   getDocs,
   getDoc,
 } from "firebase/firestore";
@@ -351,8 +348,7 @@ export default function App() {
   const handlePwaInstall = async () => {
     if (!deferredPrompt) return;
     deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    console.log(`PWA install outcome: ${outcome}`);
+    await deferredPrompt.userChoice;
     setDeferredPrompt(null);
     setShowPwaBanner(false);
   };
@@ -480,35 +476,6 @@ export default function App() {
     setToast(msg);
     setTimeout(() => setToast(null), duration);
   }, []);
-
-  const triggerBrowserNotification = useCallback((booking) => {
-    if (!("Notification" in window) || Notification.permission !== "granted") return;
-
-    const title = lang === "ar" ? "🔔 حجز جديد وارد!" : "🔔 New Booking Received!";
-    const body = lang === "ar"
-      ? `النزيل: ${booking.name}\nالمطعم: ${booking.restaurant === "italian" ? "الإيطالي" : "الشرقي"}\nالغرفة: ${booking.room} | الأفراد: ${booking.guests}`
-      : `Guest: ${booking.name}\nRestaurant: ${booking.restaurant === "italian" ? "Italian" : "Oriental"}\nRoom: ${booking.room} | Guests: ${booking.guests}`;
-
-    const options = {
-      body,
-      icon: "/logo.webp",
-      badge: "/logo.webp",
-      vibrate: [200, 100, 200],
-      tag: "new-booking",
-      renotify: true,
-      data: {
-        url: window.location.origin + "?view=admin",
-      },
-    };
-
-    if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
-      navigator.serviceWorker.ready.then((registration) => {
-        registration.showNotification(title, options);
-      });
-    } else {
-      new Notification(title, options);
-    }
-  }, [lang]);
 
   const [users, setUsers] = useState([]);
   const settingsFetchedRef = useRef(false);
@@ -670,8 +637,6 @@ export default function App() {
     },
     [bookings],
   );
-
-  const lastBookingIdRef = useRef(null);
 
   useEffect(() => {
     let settingsLoaded = false;
@@ -1162,8 +1127,6 @@ export default function App() {
             booking: newBooking,
           }),
         });
-
-        console.log("Master Sheet Sync Triggered");
       } catch (error) {
         console.error("Sheet Sync error:", error);
       } finally {
@@ -1564,6 +1527,7 @@ export default function App() {
         href="https://wa.me/201000000000"
         target="_blank"
         rel="noopener noreferrer"
+        aria-label="WhatsApp"
         className="fixed bottom-8 right-8 z-[90] bg-green-500 text-white p-4 rounded-full shadow-2xl hover:scale-110 hover:shadow-green-500/30 hover:bg-green-600 transition-all cursor-pointer"
       >
         <MessageCircle size={30} />

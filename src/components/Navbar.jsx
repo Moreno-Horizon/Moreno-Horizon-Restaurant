@@ -9,7 +9,6 @@ import {
   Globe,
   Home,
   Utensils,
-  Search,
   Lock,
   ChevronDown,
   Calendar,

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { onSnapshot, query, orderBy, collection, deleteDoc, doc, getDocs } from "firebase/firestore";
+import { query, orderBy, collection, deleteDoc, doc, getDocs } from "firebase/firestore";
 import { Award, TrendingUp, ThumbsUp, Heart, Star as StarIcon, MessageSquare as MessageSquareIcon, Smile, Search, Trash2 } from "lucide-react";
 
 const FeedbackPanel = React.memo(function FeedbackPanel({ db, t, lang, showToast }) {
